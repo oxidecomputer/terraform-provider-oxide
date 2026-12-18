@@ -116,13 +116,14 @@ resource "oxide_instance" "{{.BlockName}}" {
   anti_affinity_groups = [oxide_anti_affinity_group.{{.AntiAffinityGroupBlockName}}.id]
   project_id       	   = data.oxide_project.{{.SupportBlockName}}.id
   auto_restart_policy  = "{{.AutoRestartPolicy}}"
-  cpu_platform         = "amd_milan"
+  cpu_platform         = "amd_turin_v3"
+  virtual_platform     = "generic_v1_p1"
   boot_disk_id     	   = oxide_disk.{{.DiskBlockName}}.id
   description      	   = "a test instance"
   name             	   = "{{.InstanceName}}"
   hostname         	   = "terraform-acc-myhost"
   memory           	   = 1073741824
-  ncpus            	   = 1
+  ncpus            	   = 2
   start_on_create  	   = true
   ssh_public_keys  	   = [oxide_ssh_key.{{.SSHBlockName}}.id]
   disk_attachments 	   = [oxide_disk.{{.DiskBlockName}}.id]
@@ -1691,7 +1692,7 @@ func checkResourceFull(resourceName, instanceName, nicName string) resource.Test
 		resource.TestCheckResourceAttr(resourceName, "name", instanceName),
 		resource.TestCheckResourceAttr(resourceName, "hostname", "terraform-acc-myhost"),
 		resource.TestCheckResourceAttr(resourceName, "memory", "1073741824"),
-		resource.TestCheckResourceAttr(resourceName, "ncpus", "1"),
+		resource.TestCheckResourceAttr(resourceName, "ncpus", "2"),
 		resource.TestCheckResourceAttr(resourceName, "start_on_create", "true"),
 		resource.TestCheckResourceAttrSet(resourceName, "external_ips.ephemeral.0.pool_id"),
 		resource.TestCheckResourceAttr(resourceName, "external_ips.ephemeral.0.ip_version", "v4"),
@@ -1723,7 +1724,8 @@ func checkResourceFull(resourceName, instanceName, nicName string) resource.Test
 		resource.TestCheckResourceAttr(resourceName, "timeouts.read", "1m"),
 		resource.TestCheckResourceAttr(resourceName, "timeouts.delete", "2m"),
 		resource.TestCheckResourceAttr(resourceName, "timeouts.create", "3m"),
-		resource.TestCheckResourceAttr(resourceName, "cpu_platform", "amd_milan"),
+		resource.TestCheckResourceAttr(resourceName, "cpu_platform", "amd_turin_v3"),
+		resource.TestCheckResourceAttr(resourceName, "virtual_platform", "generic_v1_p1"),
 		resource.TestCheckResourceAttr(resourceName, "enable_jumbo_frames", "false"),
 	}...)
 }
