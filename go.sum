@@ -144,8 +144,8 @@ github.com/mitchellh/reflectwalk v1.0.2 h1:G2LzWKi524PWgd3mLHV8Y5k7s6XUvT0Gef6zx
 github.com/mitchellh/reflectwalk v1.0.2/go.mod h1:mSTlrgnPZtwu0c4WaC2kGObEpuNDbx0jmZXqmk4esnw=
 github.com/oklog/run v1.2.0 h1:O8x3yXwah4A73hJdlrwo/2X6J62gE5qTMusH0dvz60E=
 github.com/oklog/run v1.2.0/go.mod h1:mgDbKRSwPhJfesJ4PntqFUbKQRZ50NgmZTSPlFA0YFk=
-github.com/oxidecomputer/oxide.go v0.12.1-0.20261015214303-0aab877dacfd h1:f0XdLj5czphZGQOxHbtZo+JeZ5Qt5S/6G/GUbc40nvQ=
-github.com/oxidecomputer/oxide.go v0.12.1-0.20261015214303-0aab877dacfd/go.mod h1:aUxmp3hNBltdaxa0HkJBvkcT8qkH43sXjkjOJblLSOs=
+github.com/oxidecomputer/oxide.go v0.12.1-0.20261218225023-20f73350088b h1:5gz+0aTEfQfJ7et+pmBLakgN2UtAbtyRF3OcqbIfrjA=
+github.com/oxidecomputer/oxide.go v0.12.1-0.20261218225023-20f73350088b/go.mod h1:kib7UAY52NWkCmfmj797SXV8kTxcxjLCEvBDBEhbF6w=
 github.com/pelletier/go-toml v1.9.5 h1:4yBQzkHv+7BHq2PQUZF3Mx0IYxG7LsP222s7Agd3ve8=
 github.com/pelletier/go-toml v1.9.5/go.mod h1:u1nR/EPcESfeI/szUZKdtJ0xRNbUoANCkoOuaOx1Y+c=
 github.com/pjbgf/sha1cd v0.6.0 h1:3WJ8Wz8gvDz29quX1OcEmkAlUg9diU4GxJHqs0/XiwU=

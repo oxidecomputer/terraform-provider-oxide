@@ -11,6 +11,22 @@ title = "New resource"
 description = "`oxide_system_certificate`. [#882](https://github.com/oxidecomputer/terraform-provider-oxide/pull/882)"
 
 [[enhancements]]
+title = "`oxide_instance`"
+description = "Added support for `stop_timeout_seconds`. [#898](https://github.com/oxidecomputer/terraform-provider-oxide/issues/898)"
+
+[[enhancements]]
+title = "`oxide_instance`"
+description = "Added support for `virtual_platform`. [#898](https://github.com/oxidecomputer/terraform-provider-oxide/issues/898)"
+
+[[enhancements]]
+title = "`oxide_instance`"
+description = "Added support for `update_force_stop` and `destroy_force_stop`. [#898](https://github.com/oxidecomputer/terraform-provider-oxide/issues/898)"
+
+[[enhancements]]
+title = "`oxide_instance`"
+description = "Removed explicit validation of `cpu_platform`. [#898](https://github.com/oxidecomputer/terraform-provider-oxide/issues/898)"
+
+[[enhancements]]
 title = "`oxide_silo`"
 description = "Added support for the `saml_scim` identity mode. [#877](https://github.com/oxidecomputer/terraform-provider-oxide/issues/877)"
 
