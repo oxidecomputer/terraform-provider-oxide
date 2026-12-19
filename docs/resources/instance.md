@@ -212,6 +212,7 @@ data "oxide_disk" "my_disk" {
 - `auto_restart_policy` (String) The auto-restart policy for this instance. This policy determines whether the instance should be automatically restarted by the control plane on failure. Must be one of `best_effort` or `never`.
 - `boot_disk_id` (String) ID of the disk the instance should be booted from. Specifying a boot disk is optional but recommended to ensure predictable boot behavior. When provided, this ID must also be present in `disk_attachments`.
 - `cpu_platform` (String) The CPU platform to be used for this instance. If unset, the instance requires no particular CPU platform and will use the most general CPU platform supported by the sled it is placed on.
+- `destroy_force_stop` (Boolean) Whether to override the instance's configured shutdown timeout, if any, and instead hard-stop the instance as part of a resource destroy.
 - `disk_attachments` (Set of String) IDs of the disks to be attached to the instance. The order of this list does not guarantee a boot order for the instance.
 - `enable_jumbo_frames` (Boolean) Whether to enable jumbo frames (8500 byte MTU) on the instance's primary network interface. Enabling this requires the fleet-wide jumbo-frames opt-in to be enabled. Changes only take effect on the next instance restart.
 - `external_ips` (Attributes) External IP addresses provided to this instance. By default, all instances have outbound connectivity, but no inbound connectivity. These external addresses can be used to provide a fixed, known IP address for making inbound connections to the instance. (see [below for nested schema](#nestedatt--external_ips))
@@ -221,6 +222,7 @@ data "oxide_disk" "my_disk" {
 - `start_on_create` (Boolean) Whether to start this instance upon creation.
 - `stop_timeout_seconds` (Number) How long the guest is given to shut itself down before it is forcibly powered off. A timeout period of zero seconds results in no power button signal, instead stopping the instance immediately. Must be an integer value between 0 and 900 (inclusive).
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))
+- `update_force_stop` (Boolean) Whether to override the instance's configured shutdown timeout, if any, and instead hard-stop the instance as part of a resource update.
 - `user_data` (String) User data for instance initialization systems (such as cloud-init).
 Must be a Base64-encoded string, as specified in [RFC 4648 § 4](https://datatracker.ietf.org/doc/html/rfc4648#section-4).
 Maximum 32 KiB unencoded data.

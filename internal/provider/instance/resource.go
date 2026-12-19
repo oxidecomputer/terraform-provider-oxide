@@ -85,6 +85,9 @@ type ResourceModel struct {
 	TimeModified              types.String             `tfsdk:"time_modified"`
 	Timeouts                  timeouts.Value           `tfsdk:"timeouts"`
 	UserData                  types.String             `tfsdk:"user_data"`
+
+	UpdateForceStop  types.Bool `tfsdk:"update_force_stop"`
+	DestroyForceStop types.Bool `tfsdk:"destroy_force_stop"`
 }
 
 type NICResourceModel struct {
@@ -761,6 +764,14 @@ Maximum 32 KiB unencoded data.`,
 				Computed:    true,
 				Description: "Timestamp of when this instance was last modified.",
 			},
+			"update_force_stop": schema.BoolAttribute{
+				Optional:            true,
+				MarkdownDescription: "Whether to override the instance's configured shutdown timeout, if any, and instead hard-stop the instance as part of a resource update.",
+			},
+			"destroy_force_stop": schema.BoolAttribute{
+				Optional:            true,
+				MarkdownDescription: "Whether to override the instance's configured shutdown timeout, if any, and instead hard-stop the instance as part of a resource destroy.",
+			},
 		},
 	}
 }
@@ -1349,6 +1360,9 @@ func (r *Resource) Update(
 	stopParams := oxide.InstanceStopParams{
 		Instance: oxide.NameOrId(state.ID.ValueString()),
 	}
+	if !plan.UpdateForceStop.IsNull() {
+		stopParams.Force = plan.UpdateForceStop.ValueBoolPointer()
+	}
 	_, err := r.client.InstanceStop(ctx, stopParams)
 	if err != nil {
 		if !errors.Is(err, oxide.ErrHTTP404) {
@@ -1676,6 +1690,9 @@ func (r *Resource) Delete(
 
 	params := oxide.InstanceStopParams{
 		Instance: oxide.NameOrId(state.ID.ValueString()),
+	}
+	if !state.DestroyForceStop.IsNull() {
+		params.Force = state.DestroyForceStop.ValueBoolPointer()
 	}
 	_, err := r.client.InstanceStop(ctx, params)
 	if err != nil {
