@@ -20,7 +20,7 @@ description = "Added support for `virtual_platform`. [#898](https://github.com/o
 
 [[enhancements]]
 title = "`oxide_instance`"
-description = "Added support for `update_force_stop` and `destroy_force_stop`. [#898](https://github.com/oxidecomputer/terraform-provider-oxide/issues/898)"
+description = "Added support for `force_stop`. [#898](https://github.com/oxidecomputer/terraform-provider-oxide/issues/898)"
 
 [[enhancements]]
 title = "`oxide_instance`"

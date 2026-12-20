@@ -86,8 +86,7 @@ type ResourceModel struct {
 	Timeouts                  timeouts.Value           `tfsdk:"timeouts"`
 	UserData                  types.String             `tfsdk:"user_data"`
 
-	UpdateForceStop  types.Bool `tfsdk:"update_force_stop"`
-	DestroyForceStop types.Bool `tfsdk:"destroy_force_stop"`
+	ForceStop *ForceStop `tfsdk:"force_stop"`
 }
 
 type NICResourceModel struct {
@@ -198,6 +197,11 @@ type AttachedSNATIPModel struct {
 	IPPoolID  types.String `tfsdk:"ip_pool_id"`
 	FirstPort types.Int64  `tfsdk:"first_port"`
 	LastPort  types.Int64  `tfsdk:"last_port"`
+}
+
+type ForceStop struct {
+	Update  types.Bool `tfsdk:"update"`
+	Destroy types.Bool `tfsdk:"destroy"`
 }
 
 var AttachedNICType = types.ObjectType{}.WithAttributeTypes(
@@ -764,13 +768,23 @@ Maximum 32 KiB unencoded data.`,
 				Computed:    true,
 				Description: "Timestamp of when this instance was last modified.",
 			},
-			"update_force_stop": schema.BoolAttribute{
+			"force_stop": schema.SingleNestedAttribute{
 				Optional:            true,
-				MarkdownDescription: "Whether to override the instance's configured shutdown timeout, if any, and instead hard-stop the instance as part of a resource update.",
-			},
-			"destroy_force_stop": schema.BoolAttribute{
-				Optional:            true,
-				MarkdownDescription: "Whether to override the instance's configured shutdown timeout, if any, and instead hard-stop the instance as part of a resource destroy.",
+				MarkdownDescription: "Whether to override the instance's configured shutdown timeout, if any, and instead hard-stop the instance.",
+				Attributes: map[string]schema.Attribute{
+					"update": schema.BoolAttribute{
+						Optional:            true,
+						Computed:            true,
+						Default:             booldefault.StaticBool(false),
+						MarkdownDescription: "Force stop during an update. Defaults to `false`.",
+					},
+					"destroy": schema.BoolAttribute{
+						Optional:            true,
+						Computed:            true,
+						Default:             booldefault.StaticBool(false),
+						MarkdownDescription: "Force stop during a destroy. Defaults to `false`.",
+					},
+				},
 			},
 		},
 	}
@@ -1360,8 +1374,8 @@ func (r *Resource) Update(
 	stopParams := oxide.InstanceStopParams{
 		Instance: oxide.NameOrId(state.ID.ValueString()),
 	}
-	if !plan.UpdateForceStop.IsNull() {
-		stopParams.Force = plan.UpdateForceStop.ValueBoolPointer()
+	if plan.ForceStop != nil && !plan.ForceStop.Update.IsNull() {
+		stopParams.Force = plan.ForceStop.Update.ValueBoolPointer()
 	}
 	_, err := r.client.InstanceStop(ctx, stopParams)
 	if err != nil {
@@ -1691,8 +1705,8 @@ func (r *Resource) Delete(
 	params := oxide.InstanceStopParams{
 		Instance: oxide.NameOrId(state.ID.ValueString()),
 	}
-	if !state.DestroyForceStop.IsNull() {
-		params.Force = state.DestroyForceStop.ValueBoolPointer()
+	if state.ForceStop != nil && !state.ForceStop.Destroy.IsNull() {
+		params.Force = state.ForceStop.Destroy.ValueBoolPointer()
 	}
 	_, err := r.client.InstanceStop(ctx, params)
 	if err != nil {
