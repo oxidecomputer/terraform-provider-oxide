@@ -371,7 +371,7 @@ This resource manages instances.
 			},
 			"cpu_platform": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "The CPU platform to be used for this instance. If unset, the instance requires no particular CPU platform and will use the most general CPU platform supported by the sled it is placed on.",
+				MarkdownDescription: "The CPU platform to be used for this instance. If unset, the instance requires no particular CPU platform and will use the most general CPU platform supported by the sled it is placed on. Refer to the Oxide API documentation for more details.",
 			},
 			"virtual_platform": schema.StringAttribute{
 				Optional:            true,
