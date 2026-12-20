@@ -26,8 +26,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -62,6 +64,7 @@ type ResourceModel struct {
 	AutoRestartPolicy         types.String             `tfsdk:"auto_restart_policy"`
 	BootDiskID                types.String             `tfsdk:"boot_disk_id"`
 	CPUPlatform               types.String             `tfsdk:"cpu_platform"`
+	VirtualPlatform           types.String             `tfsdk:"virtual_platform"`
 	Description               types.String             `tfsdk:"description"`
 	DiskAttachments           types.Set                `tfsdk:"disk_attachments"`
 	EnableJumboFrames         types.Bool               `tfsdk:"enable_jumbo_frames"`
@@ -77,10 +80,13 @@ type ResourceModel struct {
 	ProjectID                 types.String             `tfsdk:"project_id"`
 	SSHPublicKeys             types.Set                `tfsdk:"ssh_public_keys"`
 	StartOnCreate             types.Bool               `tfsdk:"start_on_create"`
+	StopTimeout               types.Int64              `tfsdk:"stop_timeout_seconds"`
 	TimeCreated               types.String             `tfsdk:"time_created"`
 	TimeModified              types.String             `tfsdk:"time_modified"`
 	Timeouts                  timeouts.Value           `tfsdk:"timeouts"`
 	UserData                  types.String             `tfsdk:"user_data"`
+
+	ForceStop *ForceStop `tfsdk:"force_stop"`
 }
 
 type NICResourceModel struct {
@@ -191,6 +197,11 @@ type AttachedSNATIPModel struct {
 	IPPoolID  types.String `tfsdk:"ip_pool_id"`
 	FirstPort types.Int64  `tfsdk:"first_port"`
 	LastPort  types.Int64  `tfsdk:"last_port"`
+}
+
+type ForceStop struct {
+	Update  types.Bool `tfsdk:"update"`
+	Destroy types.Bool `tfsdk:"destroy"`
 }
 
 var AttachedNICType = types.ObjectType{}.WithAttributeTypes(
@@ -360,14 +371,13 @@ This resource manages instances.
 			},
 			"cpu_platform": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "The CPU platform to be used for this instance. If unset, the instance requires no particular CPU platform and will use the most general CPU platform supported by the sled it is placed on. Must be one of `amd_milan`, `amd_turin`, or `amd_turin_v2`.",
-				Validators: []validator.String{
-					stringvalidator.OneOf(
-						string(oxide.InstanceCpuPlatformAmdMilan),
-						string(oxide.InstanceCpuPlatformAmdTurin),
-						string(oxide.InstanceCpuPlatformAmdTurinV2),
-					),
-				},
+				MarkdownDescription: "The CPU platform to be used for this instance. If unset, the instance requires no particular CPU platform and will use the most general CPU platform supported by the sled it is placed on. Refer to the Oxide API documentation for more details.",
+			},
+			"virtual_platform": schema.StringAttribute{
+				Optional:            true,
+				Computed:            true,
+				Default:             stringdefault.StaticString("generic_v0_latest"),
+				MarkdownDescription: "An instance's virtual platform specifies guest software's perception of emulated hardware's identifiers, features, and in some cases, behavior. Refer to the Oxide API documentation for more details.",
 			},
 			"enable_jumbo_frames": schema.BoolAttribute{
 				Optional:            true,
@@ -397,6 +407,15 @@ This resource manages instances.
 				Description: "Whether to start this instance upon creation.",
 				PlanModifiers: []planmodifier.Bool{
 					boolplanmodifier.RequiresReplaceIfConfigured(),
+				},
+			},
+			"stop_timeout_seconds": schema.Int64Attribute{
+				Optional:            true,
+				Computed:            true,
+				Default:             int64default.StaticInt64(0),
+				MarkdownDescription: "How long the guest is given to shut itself down before it is forcibly powered off. A timeout period of zero seconds results in no power button signal, instead stopping the instance immediately. Must be an integer value between 0 and 900 (inclusive).",
+				Validators: []validator.Int64{
+					int64validator.Between(0, 900),
 				},
 			},
 			"disk_attachments": schema.SetAttribute{
@@ -749,6 +768,24 @@ Maximum 32 KiB unencoded data.`,
 				Computed:    true,
 				Description: "Timestamp of when this instance was last modified.",
 			},
+			"force_stop": schema.SingleNestedAttribute{
+				Optional:            true,
+				MarkdownDescription: "Whether to override the instance's configured shutdown timeout, if any, and instead hard-stop the instance.",
+				Attributes: map[string]schema.Attribute{
+					"update": schema.BoolAttribute{
+						Optional:            true,
+						Computed:            true,
+						Default:             booldefault.StaticBool(false),
+						MarkdownDescription: "Force stop during an update. Defaults to `false`.",
+					},
+					"destroy": schema.BoolAttribute{
+						Optional:            true,
+						Computed:            true,
+						Default:             booldefault.StaticBool(false),
+						MarkdownDescription: "Force stop during a destroy. Defaults to `false`.",
+					},
+				},
+			},
 		},
 	}
 }
@@ -976,14 +1013,16 @@ func (r *Resource) Create(
 	params := oxide.InstanceCreateParams{
 		Project: oxide.NameOrId(plan.ProjectID.ValueString()),
 		Body: &oxide.InstanceCreate{
-			Description:       plan.Description.ValueString(),
-			EnableJumboFrames: plan.EnableJumboFrames.ValueBoolPointer(),
-			Name:              oxide.Name(plan.Name.ValueString()),
-			Hostname:          oxide.Hostname(plan.Hostname.ValueString()),
-			Memory:            oxide.ByteCount(plan.Memory.ValueInt64()),
-			Ncpus:             oxide.InstanceCpuCount(plan.NCPUs.ValueInt64()),
-			Start:             plan.StartOnCreate.ValueBoolPointer(),
-			UserData:          plan.UserData.ValueString(),
+			Description:        plan.Description.ValueString(),
+			VirtualPlatform:    oxide.InstanceVirtualPlatform(plan.VirtualPlatform.ValueString()),
+			EnableJumboFrames:  plan.EnableJumboFrames.ValueBoolPointer(),
+			Name:               oxide.Name(plan.Name.ValueString()),
+			Hostname:           oxide.Hostname(plan.Hostname.ValueString()),
+			Memory:             oxide.ByteCount(plan.Memory.ValueInt64()),
+			Ncpus:              oxide.InstanceCpuCount(plan.NCPUs.ValueInt64()),
+			Start:              plan.StartOnCreate.ValueBoolPointer(),
+			StopTimeoutSeconds: oxide.StopTimeoutSeconds(plan.StopTimeout.ValueInt64()),
+			UserData:           plan.UserData.ValueString(),
 		},
 	}
 
@@ -1203,6 +1242,7 @@ func (r *Resource) Read(
 	if instance.CpuPlatform != "" {
 		state.CPUPlatform = types.StringValue(string(instance.CpuPlatform))
 	}
+	state.VirtualPlatform = types.StringValue(string(instance.VirtualPlatform))
 	state.Description = types.StringValue(instance.Description)
 	state.EnableJumboFrames = types.BoolPointerValue(instance.EnableJumboFrames)
 	state.Hostname = types.StringValue(string(instance.Hostname))
@@ -1211,6 +1251,7 @@ func (r *Resource) Read(
 	state.Name = types.StringValue(string(instance.Name))
 	state.NCPUs = types.Int64Value(int64(instance.Ncpus))
 	state.ProjectID = types.StringValue(instance.ProjectId)
+	state.StopTimeout = types.Int64Value(int64(instance.StopTimeoutSeconds))
 	state.TimeCreated = types.StringValue(instance.TimeCreated.String())
 	state.TimeModified = types.StringValue(instance.TimeModified.String())
 
@@ -1333,6 +1374,9 @@ func (r *Resource) Update(
 	stopParams := oxide.InstanceStopParams{
 		Instance: oxide.NameOrId(state.ID.ValueString()),
 	}
+	if plan.ForceStop != nil && !plan.ForceStop.Update.IsNull() {
+		stopParams.Force = plan.ForceStop.Update.ValueBoolPointer()
+	}
 	_, err := r.client.InstanceStop(ctx, stopParams)
 	if err != nil {
 		if !errors.Is(err, oxide.ErrHTTP404) {
@@ -1376,16 +1420,22 @@ func (r *Resource) Update(
 	if state.AutoRestartPolicy != plan.AutoRestartPolicy ||
 		state.BootDiskID != plan.BootDiskID ||
 		state.CPUPlatform != plan.CPUPlatform ||
+		state.EnableJumboFrames != plan.EnableJumboFrames ||
 		state.Memory != plan.Memory ||
 		state.NCPUs != plan.NCPUs ||
-		state.EnableJumboFrames != plan.EnableJumboFrames {
+		state.StopTimeout != plan.StopTimeout ||
+		state.VirtualPlatform != plan.VirtualPlatform {
 
 		params := oxide.InstanceUpdateParams{
 			Instance: oxide.NameOrId(state.ID.ValueString()),
 			Body: &oxide.InstanceUpdate{
-				EnableJumboFrames: plan.EnableJumboFrames.ValueBoolPointer(),
-				Memory:            oxide.ByteCount(plan.Memory.ValueInt64()),
-				Ncpus:             oxide.InstanceCpuCount(plan.NCPUs.ValueInt64()),
+				EnableJumboFrames:  plan.EnableJumboFrames.ValueBoolPointer(),
+				Memory:             oxide.ByteCount(plan.Memory.ValueInt64()),
+				Ncpus:              oxide.InstanceCpuCount(plan.NCPUs.ValueInt64()),
+				StopTimeoutSeconds: oxide.StopTimeoutSeconds(plan.StopTimeout.ValueInt64()),
+				VirtualPlatform: oxide.InstanceVirtualPlatform(
+					plan.VirtualPlatform.ValueString(),
+				),
 			},
 		}
 		if !plan.AutoRestartPolicy.IsNull() {
@@ -1654,6 +1704,9 @@ func (r *Resource) Delete(
 
 	params := oxide.InstanceStopParams{
 		Instance: oxide.NameOrId(state.ID.ValueString()),
+	}
+	if state.ForceStop != nil && !state.ForceStop.Destroy.IsNull() {
+		params.Force = state.ForceStop.Destroy.ValueBoolPointer()
 	}
 	_, err := r.client.InstanceStop(ctx, params)
 	if err != nil {
